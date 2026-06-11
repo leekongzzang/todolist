@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<!-- saved from url=(0046)file:///Users/jl/Downloads/todo-planner_3.html -->
+<html lang="ko"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>오늘의 플래너</title>
+<link href="./index_files/css2" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #E9FF97;
+    --pink: #FF7EE2;
+    --pink-light: #ffe4f7;
+    --pink-mid: #ffb6ec;
+    --dark: #1a1a1a;
+    --gray: #555;
+    --gray-light: #888;
+    --border: rgba(0,0,0,0.12);
+    --radius: 14px;
+    --radius-sm: 8px;
+    --col-bg: rgba(255,255,255,0.62);
+    --col-border: rgba(255,255,255,0.9);
+    --time-width: 72px;
+    --font: 'Gothic A1', sans-serif;
+  }
+
+  body { font-family: var(--font); background: var(--bg); min-height: 100vh; color: var(--dark); }
+
+  header {
+    background: rgba(255,255,255,0.5);
+    backdrop-filter: blur(8px);
+    border-bottom: 1.5px solid rgba(255,255,255,0.8);
+    padding: 14px 20px;
+    position: sticky; top: 0; z-index: 100;
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  }
+  .header-title { font-size: 18px; font-weight: 900; letter-spacing: -0.5px; flex: 1; }
+  .header-date { font-size: 12px; font-weight: 500; color: var(--gray); background: var(--bg); padding: 4px 10px; border-radius: 99px; }
+  .btn-hide {
+    font-family: var(--font); font-size: 12px; font-weight: 600;
+    background: var(--pink); color: #fff; border: none; border-radius: 99px;
+    padding: 6px 14px; cursor: pointer; transition: opacity 0.15s; white-space: nowrap;
+  }
+  .btn-hide:hover { opacity: 0.85; }
+
+  .planner {
+    display: grid;
+    grid-template-columns: 1fr var(--time-width) 1fr;
+    max-width: 1100px; margin: 0 auto; padding: 0 12px 60px;
+  }
+
+  .col { padding: 16px 10px; }
+  .col-left { border-right: 1.5px dashed rgba(0,0,0,0.1); }
+  .col-right { border-left: 1.5px dashed rgba(0,0,0,0.1); }
+
+  .col-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px;
+    position: sticky; top: 65px; z-index: 10;
+    background: var(--bg); padding: 6px 0;
+  }
+  .col-title { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--gray); text-transform: uppercase; }
+
+  .btn-add {
+    font-family: var(--font); font-size: 20px; font-weight: 400;
+    background: var(--pink); color: #fff; border: none;
+    width: 28px; height: 28px; border-radius: 99px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; line-height: 1;
+    transition: opacity 0.15s, transform 0.12s; flex-shrink: 0;
+  }
+  .btn-add:hover { opacity: 0.85; transform: scale(1.08); }
+
+  /* todo item */
+  .todo-item {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--col-bg); border: 1.5px solid var(--col-border);
+    border-radius: var(--radius-sm); padding: 7px 9px; margin-bottom: 6px;
+    transition: opacity 0.2s;
+  }
+  .todo-item.important { background: var(--pink-light); border-color: var(--pink-mid); }
+  .todo-item.done { opacity: 0.45; }
+  .todo-item.done .todo-text { text-decoration: line-through; color: var(--gray-light); }
+  .todo-item.hide { display: none; }
+
+  .todo-check {
+    width: 18px; height: 18px; border-radius: 50%;
+    border: 2px solid var(--border); background: #fff;
+    cursor: pointer; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .todo-check.checked { background: var(--pink); border-color: var(--pink); }
+  .todo-check.checked::after {
+    content: ''; width: 6px; height: 4px;
+    border-left: 2px solid #fff; border-bottom: 2px solid #fff;
+    transform: rotate(-45deg) translateY(-1px); display: block;
+  }
+
+  /* KEY FIX: use span + contenteditable instead of input to avoid ghost-item bug */
+  .todo-text {
+    flex: 1; font-size: 13px; font-weight: 500; line-height: 1.4;
+    word-break: break-word; white-space: pre-wrap;
+    background: none; border: none; outline: none;
+    font-family: var(--font); color: var(--dark); cursor: text;
+    min-width: 0; min-height: 20px;
+  }
+  .todo-text:empty::before { content: attr(data-placeholder); color: #aaa; pointer-events: none; }
+
+  .btn-important {
+    font-size: 14px; background: none; border: none; cursor: pointer;
+    opacity: 0.3; transition: opacity 0.15s, transform 0.12s;
+    flex-shrink: 0; padding: 2px; line-height: 1;
+  }
+  .btn-important.on { opacity: 1; }
+  .btn-important:hover { opacity: 0.8; transform: scale(1.2); }
+
+  .btn-del {
+    font-size: 16px; background: none; border: none; cursor: pointer;
+    opacity: 0; color: var(--gray-light); transition: opacity 0.15s;
+    flex-shrink: 0; padding: 2px; line-height: 1;
+  }
+  .todo-item:hover .btn-del { opacity: 0.55; }
+  .btn-del:hover { opacity: 1 !important; color: #e24b4a; }
+
+  /* important badge */
+  .imp-badge {
+    font-size: 9px; font-weight: 700; letter-spacing: 0.05em;
+    color: var(--pink); background: #fff0fb; border: 1px solid var(--pink-mid);
+    border-radius: 99px; padding: 1px 6px; flex-shrink: 0;
+  }
+
+  /* add input row */
+  .add-row { display: flex; gap: 6px; margin-top: 8px; }
+  .add-input {
+    flex: 1; font-family: var(--font); font-size: 13px; font-weight: 500;
+    background: rgba(255,255,255,0.85); border: 1.5px solid var(--col-border);
+    border-radius: var(--radius-sm); padding: 7px 10px; outline: none; color: var(--dark);
+    transition: border-color 0.15s;
+  }
+  .add-input:focus { border-color: var(--pink); }
+  .add-input::placeholder { color: #bbb; }
+  .btn-confirm {
+    font-family: var(--font); font-size: 13px; font-weight: 700;
+    background: var(--pink); color: #fff; border: none;
+    border-radius: var(--radius-sm); padding: 7px 12px; cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .btn-confirm:hover { opacity: 0.85; }
+
+  /* time column */
+  .col-time {
+    padding: 0; display: flex; flex-direction: column; align-items: center;
+    padding-top: 52px;
+  }
+  .time-line { display: flex; flex-direction: column; align-items: center; width: 100%; }
+  .time-slot { display: flex; flex-direction: column; align-items: center; width: 100%; min-height: 56px; }
+  .time-label { font-size: 11px; font-weight: 700; color: var(--gray); letter-spacing: -0.3px; text-align: center; padding: 4px 0 2px; white-space: nowrap; }
+  .time-label.now { color: var(--pink); }
+  .time-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(0,0,0,0.18); flex-shrink: 0; margin: 2px 0; }
+  .time-dot.now { background: var(--pink); box-shadow: 0 0 0 3px var(--pink-light); }
+  .time-seg { width: 2px; flex: 1; min-height: 32px; background: rgba(0,0,0,0.1); border-radius: 2px; }
+  .time-seg.now { background: var(--pink); opacity: 0.4; }
+
+  /* right timed slots */
+  .timed-slot { min-height: 56px; padding: 4px 0; display: flex; flex-direction: column; gap: 4px; }
+  .timed-slot-inner { display: flex; flex-direction: column; gap: 4px; }
+  .timed-todo-item {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(255,255,255,0.7); border: 1.5px solid rgba(255,255,255,0.9);
+    border-radius: 6px; padding: 5px 7px; transition: opacity 0.2s;
+  }
+  .timed-todo-item.important { background: var(--pink-light); border-color: var(--pink-mid); }
+  .timed-todo-item.done { opacity: 0.45; }
+  .timed-todo-item.done .todo-text { text-decoration: line-through; color: var(--gray-light); }
+  .timed-todo-item.hide { display: none; }
+  .timed-add-row { display: flex; gap: 4px; margin-top: 2px; }
+  .timed-add-input {
+    flex: 1; font-family: var(--font); font-size: 12px; font-weight: 500;
+    background: rgba(255,255,255,0.85); border: 1.5px solid rgba(255,255,255,0.9);
+    border-radius: 6px; padding: 5px 8px; outline: none; color: var(--dark);
+    transition: border-color 0.15s;
+  }
+  .timed-add-input:focus { border-color: var(--pink); }
+  .timed-add-input::placeholder { color: #bbb; font-size: 11px; }
+
+  .empty-hint { font-size: 11px; color: #bbb; text-align: center; padding: 10px 0; }
+
+  @media (max-width: 680px) {
+    :root { --time-width: 54px; }
+    .planner { padding: 0 4px 60px; }
+    .col { padding: 12px 6px; }
+    .col-title { font-size: 10px; }
+    .time-label { font-size: 10px; }
+    .todo-text { font-size: 12px; }
+    header { padding: 10px 12px; }
+    .header-title { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-title">🌿 오늘의 플래너</div>
+  <div class="header-date" id="today-date">6월 11일 (목)</div>
+  <button class="btn-hide" id="btn-hide-done" onclick="toggleHideDone()">완료 숨기기</button>
+</header>
+
+<div class="planner">
+  <!-- LEFT: To Do List -->
+  <div class="col col-left">
+    <div class="col-header">
+      <span class="col-title">To Do List</span>
+      <button class="btn-add" onclick="openAdd(&#39;left&#39;)" title="추가">+</button>
+    </div>
+    <div id="left-list"><div class="todo-item"><div class="todo-check"></div><span class="todo-text" contenteditable="true" data-placeholder="할 일..." data-id="mq8puzt87cr7">영어전화</span><span class="imp-badge" style="display: none;">IMPORTANT</span><button class="btn-important" title="중요 항목 표시">⭐</button><button class="btn-del">×</button></div></div>
+    <div class="empty-hint" id="left-empty" style="display:none;">+ 버튼으로 할 일을 추가해보세요</div>
+    <div class="add-row" id="left-add-row" style="display:none;">
+      <input class="add-input" id="left-add-input" placeholder="할 일 입력..." onkeydown="handleAddKey(event,&#39;left&#39;)">
+      <button class="btn-confirm" onclick="confirmAdd(&#39;left&#39;)">추가</button>
+    </div>
+  </div>
+
+  <!-- CENTER: Time -->
+  <div class="col-time">
+    <div class="time-line" id="time-line"><div class="time-slot"><div class="time-label">오전 7시</div><div class="time-dot"></div><div class="time-seg"></div></div><div class="time-slot"><div class="time-label now">오전 8시</div><div class="time-dot now"></div><div class="time-seg now"></div></div><div class="time-slot"><div class="time-label">오전 9시</div><div class="time-dot"></div><div class="time-seg"></div></div><div class="time-slot"><div class="time-label">오전 10시</div><div class="time-dot"></div><div class="time-seg"></div></div><div class="time-slot"><div class="time-label">오전 11시</div><div class="time-dot"></div><div class="time-seg"></div></div><div class="time-slot"><div class="time-label">오후 12시</div><div class="time-dot"></div><div class="time-seg"></div></div><div class="time-slot"><div class="time-label">오후 1시</div><div class="time-dot"></div><div class="time-seg"></div></div><div class="time-slot"><div class="time-label">오후 2시</div><div class="time-dot"></div><div class="time-seg"></div></div><div class="time-slot"><div class="time-label">오후 3시</div><div class="time-dot"></div><div class="time-seg"></div></div><div class="time-slot"><div class="time-label">오후 4시</div><div class="time-dot"></div><div class="time-seg"></div></div><div class="time-slot"><div class="time-label">오후 5시</div><div class="time-dot"></div><div class="time-seg"></div></div><div class="time-slot"><div class="time-label">오후 6시</div><div class="time-dot"></div><div class="time-seg"></div></div><div class="time-slot"><div class="time-label">오후 7시</div><div class="time-dot"></div><div class="time-seg"></div></div><div class="time-slot"><div class="time-label">오후 8시</div><div class="time-dot"></div><div class="time-seg"></div></div><div class="time-slot"><div class="time-label">오후 9시</div><div class="time-dot"></div><div class="time-seg"></div></div><div class="time-slot"><div class="time-label">오후 10시</div><div class="time-dot"></div><div class="time-seg"></div></div><div class="time-slot"><div class="time-label">오후 11시</div><div class="time-dot"></div><div class="time-seg"></div></div><div class="time-slot"><div class="time-label">새벽 12시</div><div class="time-dot"></div><div class="time-seg"></div></div><div class="time-slot"><div class="time-label">새벽 1시</div><div class="time-dot"></div><div class="time-seg"></div></div><div class="time-slot"><div class="time-label">새벽 2시</div><div class="time-dot"></div></div></div>
+  </div>
+
+  <!-- RIGHT: Big3 timed schedule -->
+  <div class="col col-right">
+    <div class="col-header">
+      <span class="col-title">Big 3</span>
+    </div>
+    <div id="right-slots"><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-7" style="display: none;"><input class="timed-add-input" id="timed-input-7" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-8" style="display: none;"><input class="timed-add-input" id="timed-input-8" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-9" style="display: none;"><input class="timed-add-input" id="timed-input-9" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-10" style="display: none;"><input class="timed-add-input" id="timed-input-10" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-11" style="display: none;"><input class="timed-add-input" id="timed-input-11" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-12" style="display: none;"><input class="timed-add-input" id="timed-input-12" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-13" style="display: none;"><input class="timed-add-input" id="timed-input-13" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-14" style="display: none;"><input class="timed-add-input" id="timed-input-14" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-15" style="display: none;"><input class="timed-add-input" id="timed-input-15" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-16" style="display: none;"><input class="timed-add-input" id="timed-input-16" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-17" style="display: none;"><input class="timed-add-input" id="timed-input-17" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-18" style="display: none;"><input class="timed-add-input" id="timed-input-18" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-19" style="display: none;"><input class="timed-add-input" id="timed-input-19" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-20" style="display: none;"><input class="timed-add-input" id="timed-input-20" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-21" style="display: none;"><input class="timed-add-input" id="timed-input-21" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-22" style="display: none;"><input class="timed-add-input" id="timed-input-22" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-23" style="display: none;"><input class="timed-add-input" id="timed-input-23" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-24" style="display: none;"><input class="timed-add-input" id="timed-input-24" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-25" style="display: none;"><input class="timed-add-input" id="timed-input-25" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div><div class="timed-slot"><div style="display: flex; align-items: center; justify-content: flex-end; margin-bottom: 2px; min-height: 22px;"><button class="btn-add" style="width: 22px; height: 22px; font-size: 16px; opacity: 0; transition: opacity 0.15s;">+</button></div><div class="timed-slot-inner"></div><div class="timed-add-row" id="timed-add-row-26" style="display: none;"><input class="timed-add-input" id="timed-input-26" placeholder="할 일 입력..."><button class="btn-add" style="width: 26px; height: 26px; font-size: 18px;">+</button></div></div></div>
+  </div>
+</div>
+
+<script>
+const HOURS = [];
+for (let h = 7; h <= 26; h++) HOURS.push(h);
+
+function getState() {
+  try {
+    const raw = localStorage.getItem('planner-v3');
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return { leftItems: [], timedItems: {} };
+}
+function saveState() { localStorage.setItem('planner-v3', JSON.stringify(state)); }
+
+let state = getState();
+let hideDone = false;
+
+function makeId() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+function formatHour(h) {
+  const r = h % 24;
+  if (h >= 24) return `새벽 ${r === 0 ? 12 : r}시`;
+  if (r === 0) return '자정';
+  if (r === 12) return '오후 12시';
+  return `${r < 12 ? '오전' : '오후'} ${r > 12 ? r - 12 : r}시`;
+}
+function isNowHour(h) { return new Date().getHours() === (h % 24); }
+
+// ── Time column ──────────────────────────────────────────────────
+function renderTime() {
+  const tl = document.getElementById('time-line');
+  tl.innerHTML = '';
+  HOURS.forEach((h, i) => {
+    const isNow = isNowHour(h);
+    const slot = document.createElement('div');
+    slot.className = 'time-slot';
+    slot.innerHTML =
+      `<div class="time-label${isNow?' now':''}">${formatHour(h)}</div>` +
+      `<div class="time-dot${isNow?' now':''}"></div>` +
+      (i < HOURS.length - 1 ? `<div class="time-seg${isNow?' now':''}"></div>` : '');
+    tl.appendChild(slot);
+  });
+}
+
+// ── Left list ───────────────────────────────────────────────────
+function renderLeft() {
+  const list = document.getElementById('left-list');
+  const empty = document.getElementById('left-empty');
+  list.innerHTML = '';
+  let visible = 0;
+  state.leftItems.forEach(item => {
+    const hide = hideDone && item.done;
+    if (!hide) visible++;
+    list.appendChild(makeLeftEl(item, hide));
+  });
+  empty.style.display = (state.leftItems.length === 0) ? 'block' : 'none';
+}
+
+function makeLeftEl(item, hide) {
+  const div = document.createElement('div');
+  div.className = 'todo-item' + (item.important ? ' important' : '') + (item.done ? ' done' : '') + (hide ? ' hide' : '');
+
+  // check
+  const check = document.createElement('div');
+  check.className = 'todo-check' + (item.done ? ' checked' : '');
+  check.onclick = () => { item.done = !item.done; saveState(); renderLeft(); };
+
+  // text — contenteditable span to avoid ghost-item bug
+  const text = document.createElement('span');
+  text.className = 'todo-text';
+  text.contentEditable = 'true';
+  text.setAttribute('data-placeholder', '할 일...');
+  text.setAttribute('data-id', item.id);
+  text.textContent = item.text;
+  // Save on blur only if content actually changed; do NOT re-render
+  text.addEventListener('blur', function() {
+    const newText = this.textContent.replace(/\n/g, '').trim();
+    if (newText !== item.text) {
+      item.text = newText || item.text;
+      saveState();
+    }
+    // Restore display text cleanly (no re-render)
+    if (!this.textContent.trim()) this.textContent = item.text;
+  });
+  text.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') { e.preventDefault(); this.blur(); }
+  });
+
+  // important toggle
+  const star = document.createElement('button');
+  star.className = 'btn-important' + (item.important ? ' on' : '');
+  star.title = '중요 항목 표시';
+  star.textContent = '⭐';
+  star.onclick = () => { item.important = !item.important; saveState(); renderLeft(); };
+
+  // badge
+  const badge = document.createElement('span');
+  badge.className = 'imp-badge';
+  badge.textContent = 'IMPORTANT';
+  badge.style.display = item.important ? 'inline' : 'none';
+
+  // delete
+  const del = document.createElement('button');
+  del.className = 'btn-del';
+  del.textContent = '×';
+  del.onclick = () => { state.leftItems = state.leftItems.filter(i => i.id !== item.id); saveState(); renderLeft(); };
+
+  div.appendChild(check);
+  div.appendChild(text);
+  div.appendChild(badge);
+  div.appendChild(star);
+  div.appendChild(del);
+  return div;
+}
+
+// ── Right (timed) ────────────────────────────────────────────────
+function renderRight() {
+  const slots = document.getElementById('right-slots');
+  slots.innerHTML = '';
+  HOURS.forEach(h => {
+    const key = String(h);
+    const items = state.timedItems[key] || [];
+    const slot = document.createElement('div');
+    slot.className = 'timed-slot';
+
+    // hover + button
+    const topRow = document.createElement('div');
+    topRow.style.cssText = 'display:flex;align-items:center;justify-content:flex-end;margin-bottom:2px;min-height:22px;';
+    const plusBtn = document.createElement('button');
+    plusBtn.className = 'btn-add';
+    plusBtn.style.cssText = 'width:22px;height:22px;font-size:16px;opacity:0;transition:opacity 0.15s;';
+    plusBtn.textContent = '+';
+    plusBtn.onclick = () => openTimedAdd(h);
+    slot.addEventListener('mouseenter', () => plusBtn.style.opacity = '1');
+    slot.addEventListener('mouseleave', () => plusBtn.style.opacity = '0');
+    topRow.appendChild(plusBtn);
+
+    const inner = document.createElement('div');
+    inner.className = 'timed-slot-inner';
+    items.forEach(item => {
+      const hide = hideDone && item.done;
+      inner.appendChild(makeTimedEl(item, key, hide));
+    });
+
+    const addRow = document.createElement('div');
+    addRow.className = 'timed-add-row';
+    addRow.id = `timed-add-row-${h}`;
+    addRow.style.display = 'none';
+    const inp = document.createElement('input');
+    inp.className = 'timed-add-input';
+    inp.id = `timed-input-${h}`;
+    inp.placeholder = '할 일 입력...';
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        if (e.isComposing || e.keyCode === 229) return;
+        e.preventDefault();
+        confirmTimedAdd(h);
+      }
+      if (e.key === 'Escape') addRow.style.display = 'none';
+    });
+    const addBtn = document.createElement('button');
+    addBtn.className = 'btn-add';
+    addBtn.style.cssText = 'width:26px;height:26px;font-size:18px;';
+    addBtn.textContent = '+';
+    addBtn.onclick = () => confirmTimedAdd(h);
+    addRow.appendChild(inp);
+    addRow.appendChild(addBtn);
+
+    slot.appendChild(topRow);
+    slot.appendChild(inner);
+    slot.appendChild(addRow);
+    slots.appendChild(slot);
+  });
+}
+
+function makeTimedEl(item, hourKey, hide) {
+  const div = document.createElement('div');
+  div.className = 'timed-todo-item' + (item.important ? ' important' : '') + (item.done ? ' done' : '') + (hide ? ' hide' : '');
+
+  const check = document.createElement('div');
+  check.className = 'todo-check' + (item.done ? ' checked' : '');
+  check.style.cssText = 'width:16px;height:16px;';
+  check.onclick = () => { item.done = !item.done; saveState(); renderRight(); };
+
+  const text = document.createElement('span');
+  text.className = 'todo-text';
+  text.contentEditable = 'true';
+  text.setAttribute('data-placeholder', '할 일...');
+  text.style.fontSize = '12px';
+  text.textContent = item.text;
+  text.addEventListener('blur', function() {
+    const newText = this.textContent.replace(/\n/g, '').trim();
+    if (newText !== item.text) { item.text = newText || item.text; saveState(); }
+    if (!this.textContent.trim()) this.textContent = item.text;
+  });
+  text.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') { e.preventDefault(); this.blur(); }
+  });
+
+  const star = document.createElement('button');
+  star.className = 'btn-important' + (item.important ? ' on' : '');
+  star.style.fontSize = '12px';
+  star.textContent = '⭐';
+  star.onclick = () => { item.important = !item.important; saveState(); renderRight(); };
+
+  const del = document.createElement('button');
+  del.className = 'btn-del';
+  del.textContent = '×';
+  del.style.opacity = '0';
+  del.onclick = () => {
+    state.timedItems[hourKey] = (state.timedItems[hourKey] || []).filter(i => i.id !== item.id);
+    saveState(); renderRight();
+  };
+  div.addEventListener('mouseenter', () => del.style.opacity = '0.55');
+  div.addEventListener('mouseleave', () => del.style.opacity = '0');
+
+  div.appendChild(check);
+  div.appendChild(text);
+  div.appendChild(star);
+  div.appendChild(del);
+  return div;
+}
+
+// ── Add flow ────────────────────────────────────────────────────
+function openAdd(zone) {
+  document.getElementById('left-add-row').style.display = 'none';
+  const row = document.getElementById(`${zone}-add-row`);
+  row.style.display = 'flex';
+  document.getElementById(`${zone}-add-input`).focus();
+}
+
+function handleAddKey(e, zone) {
+  if (e.key === 'Enter') {
+    if (e.isComposing || e.keyCode === 229) return; // IME 조합 중엔 무시
+    e.preventDefault();
+    confirmAdd(zone);
+  }
+  if (e.key === 'Escape') document.getElementById(`${zone}-add-row`).style.display = 'none';
+}
+
+function confirmAdd(zone) {
+  const input = document.getElementById(`${zone}-add-input`);
+  const text = input.value.trim();
+  if (!text) return;
+  state.leftItems.push({ id: makeId(), text, done: false, important: false });
+  input.value = '';
+  saveState();
+  renderLeft();
+  document.getElementById(`${zone}-add-input`).focus();
+}
+
+function openTimedAdd(h) {
+  HOURS.forEach(hh => {
+    const r = document.getElementById(`timed-add-row-${hh}`);
+    if (r) r.style.display = 'none';
+  });
+  const row = document.getElementById(`timed-add-row-${h}`);
+  if (row) { row.style.display = 'flex'; document.getElementById(`timed-input-${h}`).focus(); }
+}
+
+function confirmTimedAdd(h) {
+  const input = document.getElementById(`timed-input-${h}`);
+  const text = input.value.trim();
+  if (!text) return;
+  const key = String(h);
+  if (!state.timedItems[key]) state.timedItems[key] = [];
+  state.timedItems[key].push({ id: makeId(), text, done: false, important: false });
+  input.value = '';
+  saveState();
+  renderRight();
+}
+
+function toggleHideDone() {
+  hideDone = !hideDone;
+  document.getElementById('btn-hide-done').textContent = hideDone ? '완료 보이기' : '완료 숨기기';
+  renderLeft();
+  renderRight();
+}
+
+function setDate() {
+  const d = new Date();
+  const days = ['일','월','화','수','목','금','토'];
+  document.getElementById('today-date').textContent = `${d.getMonth()+1}월 ${d.getDate()}일 (${days[d.getDay()]})`;
+}
+
+setDate();
+renderTime();
+renderLeft();
+renderRight();
+setInterval(renderTime, 60000);
+</script>
+
+
+</body></html>
